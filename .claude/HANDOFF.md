@@ -1,6 +1,6 @@
 # Build Sheet — Big Dog Gotta Eat Softball site
 
-Updated 2026-10-18. **Status: LIVE in production. All core features shipped.**
+Updated 2026-12-26. **Status: LIVE in production. All core features shipped.**
 This is the context-restart sheet — read it, then continue from "Resume here".
 
 ## Live / repo
@@ -42,6 +42,31 @@ This is the context-restart sheet — read it, then continue from "Resume here".
 
 ## Data model / migration
 
+- **Closing out a finished season** (new pattern, 2026-12-26): when a season that's
+  LIVE in production (schedule/scores synced from QuickScores, `is_active=1`, but zero
+  `game_player_stats`/`season_batting`) finishes and SPS finally has its box scores
+  entered, run `scrape/finalize_season.py` — NOT `build_seed.py`. `build_seed.py` is a
+  full-rebuild tool (reassigns every PK) for `seed/seed.generated.sql`; running it
+  against prod would renumber/clobber live admin data (photos, bios, site_copy).
+  `finalize_season.py` instead matches SPS data onto **existing** prod `games.id`/
+  `players.id` (by `(date, normalized opponent)` and exact name respectively) and only
+  INSERTs `game_player_stats`/`season_batting` — see its docstring for usage. Also
+  **purge `scrape/httpcache.db` rows for that player's `careerStats.php` URL** before
+  running — the cache holds a stale mid-season snapshot from whenever the roster was
+  last scraped, so `careerStats.php` undercounts until purged and refetched.
+  **Leave `is_active=1` on the closed season** until a new one actually starts on
+  SPS — the homepage recap (record, playoff badge, last game, highlight photo) is
+  driven off whichever season has `is_active=1`, so flipping it off between seasons
+  loses that recap and falls back to a generic "no active season" state. (Got this
+  wrong once this session — flipped it to 0 right after closing season 46, then
+  reverted. The intent of `is_active` here is "season to feature on the homepage,"
+  not strictly "currently in progress.") Move it to the new season (via admin
+  **Set Active**, or `PATCH /api/admin/seasons/:id {is_active:true}`) once Kris
+  creates next season's rows.
+  2026 Fall Arlington Heights (season id 46) was the first season closed out this way.
+  `seed/seed.generated.sql` was NOT regenerated to include it — the archive is one full
+  season behind prod; a fresh local reseed will miss season 46 until `build_seed.py`'s
+  nav/`ACTIVE_SEASON` handling is updated to absorb it (not yet done — see Resume here).
 - `scrape/build_seed.py` → `seed/seed.generated.sql` (committed archive). This file is the
   **source of truth for a fresh local re-seed** — keep it in sync with any structural change
   made directly against remote D1 (seasons/leagues/games reshuffling, not just row edits).
@@ -83,6 +108,17 @@ This is the context-restart sheet — read it, then continue from "Resume here".
   actual cause of "my change isn't showing" — check the deploy actually went to `main` first.
 
 ## Resume here (open / optional — none blocking)
+
+- **`seed/seed.generated.sql` archive sync for season 46** — the production patch
+  landed (see "Closing out a finished season" above) but the committed seed archive
+  still excludes season 21416/46 (it's still SPS's `ACTIVE_SEASON` hard-exclusion in
+  `build_seed.py`). To bring the archive current: migrate 21416 out of
+  `ACTIVE_SEASON` into `QS_SEASON_LEAGUES` (same pattern as 21182/21002/20926), fix
+  `scrape_nav()`'s dedup to prefer the real dated label ("2026 Fall AHeights") over
+  the generic "Schedule and Results" alias when a season has both, and empty out
+  `ACTIVE_SEASON` (no new current season exists on SPS yet — wire the next one up
+  when Kris starts Spring/Summer 2027). Lower-stakes than the prod patch since it
+  only touches the archive file, not live data. Plan: `.claude/plans/finalize-2026-fall-season.md`.
 
 - **Spine flame graphic** — removed (looked bad). Kris to supply a tribal-flame asset → drop
   in `public/assets/` and wire via `body::before/::after` in `styles.css`.
