@@ -33,9 +33,15 @@ This is the context-restart sheet — read it, then continue from "Resume here".
   re-init with `npm run db:init:local && db:seed:local` if you want local dev again.
 - **Current-season games** come from the admin **Sync Now** (QuickScores), NOT the seed.
   Sync preserves `photo_url`/`photo_caption` (it doesn't update those columns).
-- **Bump `public/sw.js` CACHE** (currently `bigdog-v10`) on shell/JS changes so clients refresh
+- **Bump `public/sw.js` CACHE** (currently `bigdog-v11`) on shell/JS changes so clients refresh
   (strategy is network-first for the shell, so this matters less than it used to, but still
-  bump it on every deploy that touches `public/js/**` or `public/css/**`).
+  bump it on every deploy that touches `public/js/**` or `public/css/**`). **This one is easy
+  to forget and silently ships stale JS** — missed it once this session (2026-12-26, the
+  Players page "Other Players" section), deployed fine but the browser kept serving the old
+  cached `players.js` until the SW was unregistered. If a just-deployed JS/CSS change doesn't
+  show up when checking live, suspect this FIRST before assuming the deploy or the code is
+  wrong — verify via `curl` on the raw JS file (bypasses the browser's SW/cache) to confirm
+  what's actually on the server before concluding anything's broken.
 - **Preview before promoting:** `wrangler pages deploy public --branch=<name>` deploys to
   `<name>.big-dog-softball.pages.dev` without touching production. Used this session for
   `site-copy-preview`, `mobile-tables-preview`, `hof-preview` before merging to `main`.
