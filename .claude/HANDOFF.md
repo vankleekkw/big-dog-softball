@@ -64,6 +64,16 @@ This is the context-restart sheet — read it, then continue from "Resume here".
   **Set Active**, or `PATCH /api/admin/seasons/:id {is_active:true}`) once Kris
   creates next season's rows.
   2026 Fall Arlington Heights (season id 46) was the first season closed out this way.
+- **Player photos** (new, 2026-12-26): same no-R2 constraint as game/season photos —
+  committed directly to `public/assets/photos/players/<slug>.jpg`, `players.photo_url`
+  set to `/assets/photos/players/<slug>.jpg` via a direct D1 `UPDATE` (no admin upload
+  UI yet). **Don't just copy the raw source photo** — a wide/landscape or off-center
+  source relies on the avatar's `object-fit:cover` CSS to center-crop, which usually
+  frames it badly (cuts off the face, or centers on empty background). Pre-crop to a
+  tight, centered square on the subject first: `scrape/.venv/bin/pip install pillow`
+  (not installed by default) then PIL `Image.crop((l,t,r,b))` + `.resize((600,600))`,
+  visually check the crop (`Read` the temp file) before committing. Nick Kemnitz
+  (player id 116) and Steve Titus (146) got this treatment first.
   `seed/seed.generated.sql` was NOT regenerated to include it — the archive is one full
   season behind prod; a fresh local reseed will miss season 46 until `build_seed.py`'s
   nav/`ACTIVE_SEASON` handling is updated to absorb it (not yet done — see Resume here).
