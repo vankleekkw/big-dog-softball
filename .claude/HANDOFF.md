@@ -64,19 +64,44 @@ This is the context-restart sheet — read it, then continue from "Resume here".
   **Set Active**, or `PATCH /api/admin/seasons/:id {is_active:true}`) once Kris
   creates next season's rows.
   2026 Fall Arlington Heights (season id 46) was the first season closed out this way.
+  `seed/seed.generated.sql` was NOT regenerated to include it — the archive is one full
+  season behind prod; a fresh local reseed will miss season 46 until `build_seed.py`'s
+  nav/`ACTIVE_SEASON` handling is updated to absorb it (not yet done — see Resume here).
 - **Player photos** (new, 2026-12-26): same no-R2 constraint as game/season photos —
   committed directly to `public/assets/photos/players/<slug>.jpg`, `players.photo_url`
   set to `/assets/photos/players/<slug>.jpg` via a direct D1 `UPDATE` (no admin upload
   UI yet). **Don't just copy the raw source photo** — a wide/landscape or off-center
   source relies on the avatar's `object-fit:cover` CSS to center-crop, which usually
   frames it badly (cuts off the face, or centers on empty background). Pre-crop to a
-  tight, centered square on the subject first: `scrape/.venv/bin/pip install pillow`
+  **square** crop focused on the face — `scrape/.venv/bin/pip install pillow`
   (not installed by default) then PIL `Image.crop((l,t,r,b))` + `.resize((600,600))`,
-  visually check the crop (`Read` the temp file) before committing. Nick Kemnitz
-  (player id 116) and Steve Titus (146) got this treatment first.
-  `seed/seed.generated.sql` was NOT regenerated to include it — the archive is one full
-  season behind prod; a fresh local reseed will miss season 46 until `build_seed.py`'s
-  nav/`ACTIVE_SEASON` handling is updated to absorb it (not yet done — see Resume here).
+  visually check the crop (`Read` the temp file) before committing. **Crop square
+  (roughly 1:1), not a tall full-body rectangle** — a tall crop still gets
+  center-cropped by the square avatar box, which chops off the head/feet and leaves
+  just the midsection (hit this with Kris VanKleek's action-shot crop; had to redo as
+  a square bust crop). For an action/candid photo (not a posed portrait), the subject
+  may be head-down/profile — that's the real photo, not a bad crop; say so rather
+  than pretending a frontal face is available. Also **sanitize the source filename**
+  before committing if it references another team/rival by name (e.g. a file named
+  after an opposing team) — rename to `<slug>.jpg`, never carry the original name
+  into the repo. Nick Kemnitz (116), Steve Titus (146), Kris VanKleek (84) done this way.
+- **Season team photos**: `seasons.photo_url`, one photo per season row — committed to
+  `public/assets/photos/<slug>.jpg` (flat, not in a subfolder — matches existing
+  historical photos), set via direct D1 `UPDATE seasons SET photo_url=... WHERE id=...`.
+  Figure out which season a dated photo belongs to by checking the games date range
+  for candidate seasons (`SELECT min(date),max(date) FROM games ... GROUP BY season_id`)
+  — don't guess from the season name alone. If a season isn't split into separate
+  per-night `season_leagues` rows (check first), there's only one photo slot for the
+  whole season; ask before overwriting an existing one. Source photos are often
+  **upside-down or need EXIF correction** — always view the raw source first
+  (`Read` the file) before cropping; `PIL.ImageOps.exif_transpose()` handles the
+  common case (don't ALSO manually rotate on top of it — that re-flips a
+  correctly-oriented EXIF-transposed image back to wrong, learned this the hard way).
+  2010 Chicagoland (id 5), 2012 Summer Buffalo Grove (11), 2015 Fall Chicagoland (20),
+  2022 Summer Arlington Heights (36) got season photos; the 2017 AHeights Tournament
+  champions game photo (`games.photo_url`, game id 99, under the Tournaments
+  pseudo-season) was replaced with a higher-res version — same file path, no DB change
+  needed when just upgrading image quality in place.
 - `scrape/build_seed.py` → `seed/seed.generated.sql` (committed archive). This file is the
   **source of truth for a fresh local re-seed** — keep it in sync with any structural change
   made directly against remote D1 (seasons/leagues/games reshuffling, not just row edits).
