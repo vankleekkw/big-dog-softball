@@ -21,3 +21,8 @@ scrape/careers.json
 .DS_Store
 scratch_fixture.sql
 /Photos/
+
+# Session/working notes — local only, never public
+.claude/HANDOFF.md
+.claude/feedback/
+.claude/plans/
